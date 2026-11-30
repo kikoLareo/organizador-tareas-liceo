@@ -428,7 +428,7 @@ function opcionesDeps(selId){return [...S.deps].sort((a,b)=>(a.orden||0)-(b.orde
 function pickPersonas(sel){return [...S.personas].sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(p=>`<label><input type="checkbox" name="personas" value="${esc(p.id)}" ${sel.includes(p.id)?"checked":""}>${esc(p.nombre)}</label>`).join("")}
 
 function editorTarea(t,pid,pre={}){
-  const nueva=!t;t=t||{partido:pid,departamento:pre.dep||"",momento:pre.mom||"Previa",personas:[],estado:"pendiente"};
+  const nueva=!t;const fil=pid?fP(pid):"";t=t||{partido:pid,departamento:pre.dep||"",momento:pre.mom||"Previa",personas:fil&&fil!=="_sin"?[fil]:[],estado:"pendiente"};
   const p=partido(t.partido);
   abreModal(`<div><div class="eyebrow">${esc(t.partido==="plantilla"?"Tarea fija":nombrePartido(p))}</div><h2>${nueva?"Nueva tarea":"Editar tarea"}</h2></div>
     <label class="f">Qué hay que hacer<input class="inp" name="titulo" id="ft-titulo" required value="${esc(t.titulo||"")}" placeholder="Ej.: Acreditaciones Recuncho VIP"></label>
@@ -440,6 +440,7 @@ function editorTarea(t,pid,pre={}){
       <div class="pick" id="ft-pick">${pickPersonas(t.personas||[])}</div>
       <div class="row" style="flex-wrap:nowrap"><input class="inp" id="ft-nuevaP" placeholder="¿No está? Escribe el nombre y pulsa Añadir"><button type="button" class="btn sm" data-act="quick-persona">Añadir</button></div>
     </div>
+    <p class="aviso" id="ft-aviso" hidden style="margin:0">No has marcado a nadie en «Quién se encarga». Marca a alguien, o pulsa otra vez para guardarla sin asignar.</p>
     <label class="f">Detalle<textarea class="inp" name="detalle" id="ft-det" placeholder="Instrucciones, horarios, contactos…">${esc(t.detalle||"")}</textarea></label>
     <label class="f">Dudas pendientes<textarea class="inp" name="dudas" id="ft-dudas" style="min-height:56px" placeholder="Lo que falta por confirmar">${esc(t.dudas||"")}</textarea></label>
     <label class="f">Estado<select class="inp" name="estado" id="ft-est">${Object.entries(ESTADOS).map(([k,v])=>`<option value="${k}" ${k===(t.estado||"pendiente")?"selected":""}>${v}</option>`).join("")}</select></label>
@@ -447,9 +448,10 @@ function editorTarea(t,pid,pre={}){
       ${nueva?"<span></span>":`<button type="button" class="btn danger" data-act="borrar" data-col="tareas" data-id="${esc(t.id)}" data-cerrar="1">Borrar tarea</button>`}
       <div class="row"><button type="button" class="btn" data-act="cerrar">Cancelar</button><button type="submit" class="btn pri">${nueva?"Crear tarea":"Guardar"}</button></div>
     </div>`,
-  async fd=>{
+  async (fd,f)=>{
     const data={partido:t.partido,titulo:fd.get("titulo").trim(),departamento:fd.get("departamento"),momento:fd.get("momento"),personas:fd.getAll("personas"),detalle:fd.get("detalle").trim(),dudas:fd.get("dudas").trim(),estado:fd.get("estado"),orden:t.orden||Date.now()};
     if(!data.titulo)return false;
+    if(!data.personas.length&&!f.dataset.avisado){f.dataset.avisado="1";const av=f.querySelector("#ft-aviso");av.hidden=false;av.scrollIntoView({block:"center"});return false}
     return await setDoc("tareas",nueva?nid("t"):t.id,data,nueva?"Tarea creada":"Guardado");
   });
 }
