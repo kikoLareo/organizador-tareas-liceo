@@ -1,10 +1,7 @@
 // API de «Día de partido»: guarda personas, departamentos, partidos y tareas
 // en Netlify Blobs (una entrada por documento: "coleccion/id").
 // Los datos NO van en el repositorio: se cargan desde la propia web.
-//
-// Claves (variables de entorno del proyecto en Netlify):
-//   CLAVE_EQUIPO   → permite VER todo (la que se comparte con el equipo)
-//   CLAVE_EDICION  → permite ver y CAMBIAR (solo quien organiza)
+// Acceso abierto: no hay claves.
 import { getStore } from "@netlify/blobs";
 import type { Config, Context } from "@netlify/functions";
 
@@ -14,15 +11,9 @@ const ID_OK = /^[A-Za-z0-9_-]{1,80}$/;
 
 const almacen = () => getStore({ name: "dia-de-partido", consistency: "strong" });
 
-function rol(req: Request): "editor" | "lector" | null {
-  // Sin distinguir mayúsculas ni espacios al principio o al final: más fácil desde el móvil.
-  const norm = (v?: string | null) => (v || "").trim().toLowerCase();
-  const clave = norm(req.headers.get("x-clave"));
-  const edicion = norm(Netlify.env.get("CLAVE_EDICION"));
-  const equipo = norm(Netlify.env.get("CLAVE_EQUIPO"));
-  if (edicion && clave === edicion) return "editor";
-  if (equipo && clave === equipo) return "lector";
-  return null;
+// Sin contraseña (decisión del dueño, 30/11/2026): todos los que tengan el enlace pueden ver y editar.
+function rol(_req: Request): "editor" {
+  return "editor";
 }
 
 async function leerTodo() {
@@ -60,7 +51,6 @@ async function aplicar(w: Escritura) {
 
 export default async (req: Request, _context: Context) => {
   const quien = rol(req);
-  if (!quien) return Response.json({ error: "clave" }, { status: 401 });
   const ruta = new URL(req.url).pathname;
 
   try {
@@ -69,7 +59,6 @@ export default async (req: Request, _context: Context) => {
       return Response.json({ rol: quien, ...datos }, { headers: { "cache-control": "no-store" } });
     }
     if (req.method === "POST" && ruta === "/api/escribir") {
-      if (quien !== "editor") return Response.json({ error: "solo-lectura" }, { status: 403 });
       const cuerpo = await req.json();
       const lista: Escritura[] = Array.isArray(cuerpo?.escrituras) ? cuerpo.escrituras : [];
       if (!lista.length || lista.length > 200) return Response.json({ error: "vacío" }, { status: 400 });

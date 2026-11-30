@@ -365,7 +365,7 @@ function vistaAjustes(){
   const usoD=id=>S.tareas.filter(t=>t.departamento===id).length;
   const usoP=id=>S.tareas.filter(t=>(t.personas||[]).includes(id)).length;
   return `<div class="row" style="justify-content:space-between"><h1>Equipo y áreas</h1>
-    <span class="row"><span class="muted" style="font-size:14px">${S.rol==="editor"?"Has entrado con la clave de edición":"Has entrado con la clave del equipo (solo lectura)"}</span><button class="btn sm" data-act="salir">Cambiar de clave</button></span></div>
+</div>
   <div class="sec-tit"><h2>Personas</h2><span class="muted">${ps.length} en el equipo</span></div>
   <p class="muted" style="margin:4px 0 0">Los cambios se guardan al salir de cada casilla.</p>
   <div class="tabla">
@@ -406,7 +406,7 @@ function render(){
   const listo=S.cargado.partidos&&S.cargado.tareas&&S.cargado.personas&&S.cargado.departamentos;
   let html="";
   if(S.error)html=`<div class="aviso" style="margin-bottom:16px">${esc(S.error)}</div>`;
-  if(!S.puede&&listo)html+=`<div class="aviso" style="margin-bottom:16px">Estás en modo lectura: puedes consultar y filtrar, pero no cambiar tareas. <button type="button" class="btn sm" data-act="salir" style="margin-left:6px">Entrar con otra clave</button></div>`;
+  if(!S.puede&&listo)html+=`<div class="aviso" style="margin-bottom:16px">Estás en modo lectura: puedes consultar y filtrar, pero no cambiar tareas.</div>`;
   if(!listo&&!S.error){html+=`<div class="vacio">Cargando partidos, tareas y equipo…</div>`}
   else if(r.startsWith("partido-"))html+=vistaPartido(r.slice(8));
   else if(r==="plantilla")html+=vistaPlantilla();
@@ -546,7 +546,7 @@ async function enviar(escrituras){
 S.db={doc(path){const [col,id]=path.split("/");return{set:d=>enviar([{op:"set",col,id,data:d}]),update:d=>enviar([{op:"update",col,id,data:d}]),delete:()=>enviar([{op:"delete",col,id}])}}};
 function pintaSiPuede(){if(!$("#modal").hidden||escribiendo()){S.pendiente=true;return}render()}
 async function cargar(){
-  const k=leeClave();if(!k){S.pideClave=true;return render()}
+  const k=leeClave();
   try{
     const r=await fetch("/api/datos",{headers:{"x-clave":k},cache:"no-store"});
     if(r.status===401){S.pideClave=true;S.claveMal=true;guardaClave("");return render()}
