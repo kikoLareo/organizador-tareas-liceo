@@ -92,7 +92,7 @@ h1{font-size:clamp(24px,5vw,34px)} h2{font-size:20px} h3{font-size:16px;letter-s
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:transparent;padding:7px 14px;cursor:pointer;font-family:var(--display);font-weight:600;font-size:13px;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
-select.sel,input.inp,textarea.inp{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:15px;width:100%}
+select.sel,select.inp,input.inp,textarea.inp{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:15px;width:100%}
 select.sel{width:auto;max-width:100%}
 textarea.inp{min-height:84px;resize:vertical}
 /* grupos de tareas */
@@ -117,6 +117,9 @@ textarea.inp{min-height:84px;resize:vertical}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);color:var(--ink);border-radius:999px;padding:2px 10px 2px 2px;font-size:14px;font-weight:500;text-decoration:none;border:0;cursor:pointer}
 .chip .ini{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:11px;font-weight:600}
+.chip.todos{cursor:default;background:var(--surface-2)}
+.chip.todos .ini{font-size:12px}
+.pick label.todos{font-weight:700}
 .chip.sin{background:transparent;border:1px dashed var(--line);color:var(--muted);padding:2px 10px;cursor:default}
 .balance{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
 .balance label{display:grid;gap:6px;font-weight:600}
@@ -243,7 +246,7 @@ function tareaHTML(t,opt={}){
       </div>
       ${t.detalle?`<p class="det">${esc(t.detalle)}</p>`:""}
       ${t.dudas?`<p class="dudas">${esc(t.dudas)}</p>`:""}
-      <div class="chips">${pers.length?pers.map(p=>chipPersona(p.id)).join(""):`<span class="chip sin">Sin asignar</span>`}</div>
+      <div class="chips">${pers.length?pers.map(p=>chipPersona(p.id)).join(""):`<span class="chip todos"><span class="ini">✓</span>Todos</span>`}</div>
     </div>
     ${ro?"":`<div class="t-acts"><button type="button" class="btn sm ghost" data-act="edit-tarea" data-id="${esc(t.id)}">Editar</button></div>`}
   </article>`;
@@ -287,19 +290,19 @@ function bloquesTareas(ts,modo,opt={}){
 }
 
 S.ui.fp=S.ui.fp||{};S.qs={};
-const fP=pid=>{const v=S.ui.fp[pid]||"";return v==="_sin"||persona(v)?v:""};
+const fP=pid=>{const v=S.ui.fp[pid]||"";return persona(v)?v:""};
+const esDeTodos=t=>!(t.personas||[]).some(persona);
+const leToca=(t,id)=>esDeTodos(t)||(t.personas||[]).includes(id);
 function herramientas(pid,ts){
   const modo=S.ui.modo||"dep";
   const ids=[...new Set(ts.flatMap(t=>t.personas||[]))].filter(persona).sort((a,b)=>persona(a).nombre.localeCompare(persona(b).nombre));
   const f=fP(pid);
-  const pend=id=>ts.filter(t=>(t.personas||[]).includes(id)&&t.estado!=="hecho").length;
-  const sinN=ts.filter(t=>!(t.personas||[]).some(persona)).length;
-  const pSel=f&&f!=="_sin"?persona(f):null;
+  const pend=id=>ts.filter(t=>leToca(t,id)&&t.estado!=="hecho").length;
+  const pSel=f?persona(f):null;
   return `<div class="sec-tit"><h2>Quién hace qué</h2><span class="muted">Toca un nombre para ver solo sus tareas en este partido</span></div>
   <div class="personas-sel" role="group" aria-label="Filtrar por persona">
     <button type="button" class="psel" data-act="fp" data-v="" aria-pressed="${!f}">Todas</button>
     ${ids.map(id=>`<button type="button" class="psel" data-act="fp" data-v="${esc(id)}" aria-pressed="${f===id}"><span class="ini">${esc(ini(persona(id).nombre))}</span>${esc(persona(id).nombre)} <span class="n" title="Pendientes">${pend(id)}</span></button>`).join("")}
-    ${sinN?`<button type="button" class="psel" data-act="fp" data-v="_sin" aria-pressed="${f==="_sin"}">Sin asignar <span class="n">${sinN}</span></button>`:""}
   </div>
   ${pSel?`<p class="aviso" style="margin:14px 0 0;background:var(--accent-soft);color:var(--ink)">Viendo las tareas de <b>${esc(pSel.nombre)}</b>${pSel.rol?" ("+esc(pSel.rol)+")":""} en este partido: ${pend(f)} pendientes. <button type="button" class="btn sm ghost" data-act="fp" data-v="">Ver todas</button></p>`:""}
   <div class="herr">
@@ -313,8 +316,7 @@ function herramientas(pid,ts){
 }
 function filtraP(ts,pid){
   const f=fP(pid);
-  if(f==="_sin")ts=ts.filter(t=>!(t.personas||[]).some(persona));
-  else if(f)ts=ts.filter(t=>(t.personas||[]).includes(f));
+  if(f)ts=ts.filter(t=>leToca(t,f));
   const q=(S.qs[pid]||"").trim().toLowerCase();
   if(q)ts=ts.filter(t=>{const d=dep(t.departamento);return [t.titulo,t.detalle,t.dudas,t.momento,d&&d.nombre,...(t.personas||[]).map(i=>persona(i)?.nombre)].join(" ").toLowerCase().includes(q)});
   return ts;
@@ -425,10 +427,10 @@ $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")cierraModal()}
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#modal").hidden)cierraModal()});
 
 function opcionesDeps(selId){return [...S.deps].sort((a,b)=>(a.orden||0)-(b.orden||0)).map(d=>`<option value="${esc(d.id)}" ${d.id===selId?"selected":""}>${esc(d.nombre)}</option>`).join("")}
-function pickPersonas(sel){return [...S.personas].sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(p=>`<label><input type="checkbox" name="personas" value="${esc(p.id)}" ${sel.includes(p.id)?"checked":""}>${esc(p.nombre)}</label>`).join("")}
+function pickPersonas(sel){const todos=!sel.some(persona);return `<label class="todos"><input type="checkbox" id="ft-todos" ${todos?"checked":""}>Todos</label>`+[...S.personas].sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(p=>`<label><input type="checkbox" name="personas" value="${esc(p.id)}" ${sel.includes(p.id)?"checked":""}>${esc(p.nombre)}</label>`).join("")}
 
 function editorTarea(t,pid,pre={}){
-  const nueva=!t;const fil=pid?fP(pid):"";t=t||{partido:pid,departamento:pre.dep||"",momento:pre.mom||"Previa",personas:fil&&fil!=="_sin"?[fil]:[],estado:"pendiente"};
+  const nueva=!t;t=t||{partido:pid,departamento:pre.dep||"",momento:pre.mom||"Previa",personas:[],estado:"pendiente"};
   const p=partido(t.partido);
   abreModal(`<div><div class="eyebrow">${esc(t.partido==="plantilla"?"Tarea fija":nombrePartido(p))}</div><h2>${nueva?"Nueva tarea":"Editar tarea"}</h2></div>
     <label class="f">Qué hay que hacer<input class="inp" name="titulo" id="ft-titulo" required value="${esc(t.titulo||"")}" placeholder="Ej.: Acreditaciones Recuncho VIP"></label>
@@ -436,11 +438,10 @@ function editorTarea(t,pid,pre={}){
       <label class="f">Departamento / área<select class="inp" name="departamento" id="ft-dep"><option value="">Sin departamento</option>${opcionesDeps(t.departamento)}</select></label>
       <label class="f">Momento<select class="inp" name="momento" id="ft-mom">${MOMENTOS.map(m=>`<option ${m===t.momento?"selected":""}>${m}</option>`).join("")}</select></label>
     </div>
-    <div class="f" style="display:grid;gap:6px;font-weight:600;font-size:14px">Quién se encarga
+    <div class="f" style="display:grid;gap:6px;font-weight:600;font-size:14px">Quién se encarga <span class="muted" style="font-weight:400">· «Todos» por defecto; marca una o varias personas si es de alguien en concreto</span>
       <div class="pick" id="ft-pick">${pickPersonas(t.personas||[])}</div>
       <div class="row" style="flex-wrap:nowrap"><input class="inp" id="ft-nuevaP" placeholder="¿No está? Escribe el nombre y pulsa Añadir"><button type="button" class="btn sm" data-act="quick-persona">Añadir</button></div>
     </div>
-    <p class="aviso" id="ft-aviso" hidden style="margin:0">No has marcado a nadie en «Quién se encarga». Marca a alguien, o pulsa otra vez para guardarla sin asignar.</p>
     <label class="f">Detalle<textarea class="inp" name="detalle" id="ft-det" placeholder="Instrucciones, horarios, contactos…">${esc(t.detalle||"")}</textarea></label>
     <label class="f">Dudas pendientes<textarea class="inp" name="dudas" id="ft-dudas" style="min-height:56px" placeholder="Lo que falta por confirmar">${esc(t.dudas||"")}</textarea></label>
     <label class="f">Estado<select class="inp" name="estado" id="ft-est">${Object.entries(ESTADOS).map(([k,v])=>`<option value="${k}" ${k===(t.estado||"pendiente")?"selected":""}>${v}</option>`).join("")}</select></label>
@@ -451,7 +452,6 @@ function editorTarea(t,pid,pre={}){
   async (fd,f)=>{
     const data={partido:t.partido,titulo:fd.get("titulo").trim(),departamento:fd.get("departamento"),momento:fd.get("momento"),personas:fd.getAll("personas"),detalle:fd.get("detalle").trim(),dudas:fd.get("dudas").trim(),estado:fd.get("estado"),orden:t.orden||Date.now()};
     if(!data.titulo)return false;
-    if(!data.personas.length&&!f.dataset.avisado){f.dataset.avisado="1";const av=f.querySelector("#ft-aviso");av.hidden=false;av.scrollIntoView({block:"center"});return false}
     return await setDoc("tareas",nueva?nid("t"):t.id,data,nueva?"Tarea creada":"Guardado");
   });
 }
@@ -509,7 +509,7 @@ document.addEventListener("click",async e=>{
   if(a==="fp"){const pid=pidActual();if(!pid)return;S.ui.fp[pid]=b.dataset.v;guardaUI();render();const h=document.querySelector(".personas-sel");if(h&&h.getBoundingClientRect().top<0)h.scrollIntoView({block:"start"});return}
   if(a==="toggle"){const t=S.tareas.find(x=>x.id===id);if(!t)return;return updDoc("tareas",id,{estado:t.estado==="hecho"?"pendiente":"hecho"})}
   if(a==="quick-persona"){const inp=$("#ft-nuevaP");const n=inp.value.trim();if(!n)return;const pid=nid("u");
-    if(await setDoc("personas",pid,{nombre:n,rol:""})){const l=document.createElement("label");l.innerHTML=`<input type="checkbox" name="personas" value="${esc(pid)}" checked>${esc(n)}`;$("#ft-pick").append(l);inp.value=""}return}
+    if(await setDoc("personas",pid,{nombre:n,rol:""})){const l=document.createElement("label");l.innerHTML=`<input type="checkbox" name="personas" value="${esc(pid)}" checked>${esc(n)}`;$("#ft-pick").append(l);inp.value="";const tt=$("#ft-todos");if(tt)tt.checked=false}return}
   if(a==="borrar"||a==="borrar-partido"){
     if(!b.classList.contains("arm")){b.classList.add("arm");b.dataset.txt=b.textContent;b.textContent=a==="borrar-partido"?"¿Seguro? Se borran también sus tareas":"¿Seguro? Pulsa otra vez";setTimeout(()=>{if(b.isConnected){b.classList.remove("arm");b.textContent=b.dataset.txt}},4000);return}
     if(a==="borrar-partido"){const ts=tareasDe(id);await escribe(db=>Promise.all(ts.map(t=>db.doc("tareas/"+t.id).delete())));await delDoc("partidos",id,"Partido borrado");cierraModal();location.hash="partidos";return}
@@ -521,6 +521,8 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target;
+  if(t.id==="ft-todos"){if(t.checked)document.querySelectorAll('#ft-pick input[name=personas]').forEach(i=>i.checked=false);else if(!document.querySelector('#ft-pick input[name=personas]:checked'))t.checked=true;return}
+  if(t.name==="personas"&&t.closest("#ft-pick")){const tt=$("#ft-todos");if(tt)tt.checked=!document.querySelector('#ft-pick input[name=personas]:checked');return}
   if(t.id==="solo-pend"){S.ui.soloPend=t.checked;guardaUI();return render()}
   if(t.id==="ver-pas"){S.ui.verPasados=t.checked;guardaUI();return render()}
   if(t.dataset.col&&t.dataset.f){const v=t.value.trim();const cur=(t.dataset.col==="personas"?persona(t.dataset.id):dep(t.dataset.id))||{};if(t.dataset.f==="nombre"&&!v){t.value=cur.nombre||"";return}if(cur[t.dataset.f]!==v)updDoc(t.dataset.col,t.dataset.id,{[t.dataset.f]:v},"Guardado");return}
