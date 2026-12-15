@@ -111,6 +111,17 @@ textarea.inp{min-height:84px;resize:vertical}
 .etiq{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .lbl{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
 .lbl.curso{color:var(--warn);border-color:var(--warn)}
+.lbl.imp{color:var(--accent-ink);background:var(--accent);border-color:var(--accent);font-weight:600}
+.checklist{display:grid;gap:2px;margin-top:2px}
+.cl-sec{font-family:var(--display);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-top:8px}
+.cl{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.cl-c{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:transparent;border:0;padding:6px 4px;border-radius:8px;cursor:pointer;color:var(--ink);font-size:15px}
+.cl-c:hover{background:var(--accent-soft)}
+.cl-c[disabled]{cursor:default}
+.cl-box{flex:none;width:20px;height:20px;border-radius:5px;border:2px solid var(--line);display:grid;place-items:center;color:transparent;font-size:12px;font-weight:700;margin-top:1px}
+.cl li.ok .cl-box{background:var(--done);border-color:var(--done);color:var(--accent-ink)}
+.cl li.ok .cl-t{color:var(--muted);text-decoration:line-through}
+.cl-t small{display:block;font-size:13px;color:var(--muted);text-decoration:none}
 .det{margin:0;white-space:pre-line;font-size:15px;color:var(--ink);overflow-wrap:anywhere}
 .dudas{margin:0;white-space:pre-line;font-size:14px;background:var(--warn-soft);color:var(--warn);padding:6px 10px;border-radius:6px}
 .dudas::before{content:"Duda: ";font-weight:600}
@@ -189,7 +200,7 @@ textarea.inp{min-height:84px;resize:vertical}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
-const MOMENTOS=["Preparación","Previa","Durante el partido","Descanso y tiempos muertos","Postpartido"];
+const MOMENTOS=["Preparación","Previa","Durante el partido","Descanso y tiempos muertos","Postpartido","Todo el partido"];
 const ESTADOS={pendiente:"Pendiente",curso:"En curso",hecho:"Hecha"};
 const S={personas:[],deps:[],partidos:[],tareas:[],cargado:{},db:null,puede:true,error:null,ui:{}};
 try{S.ui=JSON.parse(localStorage.getItem("dp-ui")||"{}")}catch(e){}
@@ -230,6 +241,14 @@ const delDoc=(col,id,ok)=>escribe(db=>db.doc(col+"/"+id).delete(),ok);
 
 /* ---------- piezas ---------- */
 function chipPersona(id){const p=persona(id);if(!p)return"";return `<button type="button" class="chip" data-act="fp" data-v="${esc(id)}" title="Ver solo sus tareas en este partido"><span class="ini">${esc(ini(p.nombre))}</span>${esc(p.nombre)}</button>`}
+function checklistHTML(t,ro){
+  let sec=null,h="";
+  t.checklist.forEach((c,i)=>{
+    if(c.sec!==sec){if(sec!==null)h+="</ul>";sec=c.sec;h+=`${sec?`<div class="cl-sec">${esc(sec)}</div>`:""}<ul class="cl">`}
+    h+=`<li class="${c.hecho?"ok":""}"><button type="button" class="cl-c" data-act="sub" data-id="${esc(t.id)}" data-i="${i}" aria-pressed="${!!c.hecho}" ${ro?"disabled":""}><span class="cl-box">✓</span><span class="cl-t">${esc(c.texto)}${c.nota?`<small>${esc(c.nota)}</small>`:""}</span></button></li>`;
+  });
+  return `<div class="checklist">${h}</ul></div>`;
+}
 function tareaHTML(t,opt={}){
   const ro=!S.puede;
   const d=dep(t.departamento);
@@ -242,9 +261,12 @@ function tareaHTML(t,opt={}){
       <div class="etiq">
         ${opt.mostrarDep&&d?`<span class="lbl">${esc(d.nombre)}</span>`:""}
         ${opt.mostrarMom!==false&&t.momento?`<span class="lbl">${esc(t.momento)}</span>`:""}
+        ${t.imprescindible?`<span class="lbl imp">Imprescindible</span>`:""}
+        ${t.checklist&&t.checklist.length?`<span class="lbl">${t.checklist.filter(c=>c.hecho).length}/${t.checklist.length}</span>`:""}
         ${t.estado==="curso"?`<span class="lbl curso">En curso</span>`:""}
       </div>
       ${t.detalle?`<p class="det">${esc(t.detalle)}</p>`:""}
+      ${t.checklist&&t.checklist.length?checklistHTML(t,ro):""}
       ${t.dudas?`<p class="dudas">${esc(t.dudas)}</p>`:""}
       <div class="chips">${pers.length?pers.map(p=>chipPersona(p.id)).join(""):`<span class="chip todos"><span class="ini">✓</span>Todos</span>`}</div>
     </div>
@@ -444,13 +466,15 @@ function editorTarea(t,pid,pre={}){
     </div>
     <label class="f">Detalle<textarea class="inp" name="detalle" id="ft-det" placeholder="Instrucciones, horarios, contactos…">${esc(t.detalle||"")}</textarea></label>
     <label class="f">Dudas pendientes<textarea class="inp" name="dudas" id="ft-dudas" style="min-height:56px" placeholder="Lo que falta por confirmar">${esc(t.dudas||"")}</textarea></label>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px"><input type="checkbox" name="imprescindible" id="ft-imp" ${t.imprescindible?"checked":""}> Imprescindible (no puede faltar nunca)</label>
     <label class="f">Estado<select class="inp" name="estado" id="ft-est">${Object.entries(ESTADOS).map(([k,v])=>`<option value="${k}" ${k===(t.estado||"pendiente")?"selected":""}>${v}</option>`).join("")}</select></label>
     <div class="pie">
       ${nueva?"<span></span>":`<button type="button" class="btn danger" data-act="borrar" data-col="tareas" data-id="${esc(t.id)}" data-cerrar="1">Borrar tarea</button>`}
       <div class="row"><button type="button" class="btn" data-act="cerrar">Cancelar</button><button type="submit" class="btn pri">${nueva?"Crear tarea":"Guardar"}</button></div>
     </div>`,
   async (fd,f)=>{
-    const data={partido:t.partido,titulo:fd.get("titulo").trim(),departamento:fd.get("departamento"),momento:fd.get("momento"),personas:fd.getAll("personas"),detalle:fd.get("detalle").trim(),dudas:fd.get("dudas").trim(),estado:fd.get("estado"),orden:t.orden||Date.now()};
+    const data={partido:t.partido,titulo:fd.get("titulo").trim(),departamento:fd.get("departamento"),momento:fd.get("momento"),personas:fd.getAll("personas"),detalle:fd.get("detalle").trim(),dudas:fd.get("dudas").trim(),estado:fd.get("estado"),orden:t.orden||Date.now(),imprescindible:!!fd.get("imprescindible")};
+    if(t.checklist)data.checklist=t.checklist;
     if(!data.titulo)return false;
     return await setDoc("tareas",nueva?nid("t"):t.id,data,nueva?"Tarea creada":"Guardado");
   });
@@ -488,7 +512,7 @@ function editorPartido(p){
     if(nuevo){
       const copiar=[...(fd.get("fijas")?tareasDe("plantilla"):[]),...(fd.get("copiar")?tareasDe(fd.get("copiar")):[])];
       let n=Date.now();
-      await escribe(db=>Promise.all(copiar.map(t=>{const c={...t};delete c.id;c.partido=id;c.estado="pendiente";c.orden=n++;return db.doc("tareas/"+nid("t")).set(c)})));
+      await escribe(db=>Promise.all(copiar.map(t=>{const c={...t};delete c.id;c.partido=id;c.estado="pendiente";if(c.checklist)c.checklist=c.checklist.map(x=>({...x,hecho:false}));c.orden=n++;return db.doc("tareas/"+nid("t")).set(c)})));
       location.hash="partido-"+id;
     }
   });
@@ -507,7 +531,8 @@ document.addEventListener("click",async e=>{
   if(a==="edit-tarea")return editorTarea(S.tareas.find(t=>t.id===id));
   if(a==="modo"){S.ui.modo=b.dataset.v;guardaUI();return render()}
   if(a==="fp"){const pid=pidActual();if(!pid)return;S.ui.fp[pid]=b.dataset.v;guardaUI();render();const h=document.querySelector(".personas-sel");if(h&&h.getBoundingClientRect().top<0)h.scrollIntoView({block:"start"});return}
-  if(a==="toggle"){const t=S.tareas.find(x=>x.id===id);if(!t)return;return updDoc("tareas",id,{estado:t.estado==="hecho"?"pendiente":"hecho"})}
+  if(a==="toggle"){const t=S.tareas.find(x=>x.id===id);if(!t)return;const est=t.estado==="hecho"?"pendiente":"hecho";const cambio={estado:est};if(t.checklist&&t.checklist.length)cambio.checklist=t.checklist.map(c=>({...c,hecho:est==="hecho"}));return updDoc("tareas",id,cambio)}
+  if(a==="sub"){const t=S.tareas.find(x=>x.id===id);if(!t||!t.checklist)return;const i=+b.dataset.i;const cl=t.checklist.map((c,k)=>k===i?{...c,hecho:!c.hecho}:c);const n=cl.filter(c=>c.hecho).length;return updDoc("tareas",id,{checklist:cl,estado:n===cl.length?"hecho":n?"curso":"pendiente"})}
   if(a==="quick-persona"){const inp=$("#ft-nuevaP");const n=inp.value.trim();if(!n)return;const pid=nid("u");
     if(await setDoc("personas",pid,{nombre:n,rol:""})){const l=document.createElement("label");l.innerHTML=`<input type="checkbox" name="personas" value="${esc(pid)}" checked>${esc(n)}`;$("#ft-pick").append(l);inp.value="";const tt=$("#ft-todos");if(tt)tt.checked=false}return}
   if(a==="borrar"||a==="borrar-partido"){
